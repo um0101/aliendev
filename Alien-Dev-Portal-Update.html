@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alien App Mini App Starter</title>
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@18.3.1",
+    "react-dom": "https://esm.sh/react-dom@18.3.1/client",
+    "react-dom/": "https://esm.sh/react-dom@18.3.1/",
+    "@alien-id/miniapps-react": "https://esm.sh/@alien-id/miniapps-react@1.0.0?deps=react@18.3.1"
+  }
+}
+</script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          alien: {
+            50: '#f0fdf4',
+            100: '#dcfce7',
+            200: '#bbf7d0',
+            300: '#86efac',
+            400: '#4ade80',
+            500: '#22c55e',
+            600: '#16a34a',
+            700: '#15803d',
+            800: '#166534',
+            900: '#14532d',
+            950: '#052e16'
+          }
+        },
+        animation: {
+          'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+          'float': 'float 6s ease-in-out infinite'
+        },
+        keyframes: {
+          float: {
+            '0%, 100%': { transform: 'translateY(0px)' },
+            '50%': { transform: 'translateY(-20px)' }
+          }
+        }
+      }
+    }
+  }
+</script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+  body {
+    font-family: 'Inter', sans-serif;
+  }
+  .glass {
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .gradient-bg {
+    background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 25%, #312e81 50%, #1e1b4b 75%, #0f172a 100%);
+    background-size: 400% 400%;
+    animation: gradient 15s ease infinite;
+  }
+  @keyframes gradient {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+</style>
+</head>
+<body class="gradient-bg min-h-screen">
+<div id="root"></div>
+
+<script type="module">
+import React, { useState, useEffect, useCallback } from 'react';
+import { createRoot } from 'react-dom/client';
+// Step 2: Import the SDK - in production you would run: npm i @alien-id/miniapps-react
+// Here we import from esm.sh for demo purposes in a single HTML file
+import { AlienProvider, useAlien, useAlienUser, useAlienNotifications } from '@alien-id/miniapps-react';
+
+// ============================================
+// STEP 1: CREATE A NEW PROVIDER TO REGISTER THE MINIAPP
+// ============================================
+// In production, you would get your appId from Alien App Developer Portal
+// after registering your mini app at https://dev.alien.app
+const APP_CONFIG = {
+  appId: 'your-alien-app-id-here', // Replace with actual app ID from Alien Dashboard
+  theme: 'dark',
+  debug: true // Set to false in production
+};
+
+// ============================================
+// MAIN MINI APP COMPONENT
+// ============================================
+const MiniAppDashboard = () => {
+  // Step 3: Access SDK hooks after AlienProvider is initialized
+  // useAlienUser() - Get authenticated user data from Alien App
+  const { user, isLoading: userLoading, error: userError } = useAlienUser();
+  
+  // useAlienNotifications() - Send push/in-app notifications to users
+  const { sendNotification, notifications, markAsRead } = useAlienNotifications();
+  
+  // useAlien() - Access core SDK methods: close, share, payments, etc.
+  const { alien, isReady, close, share, openLink } = useAlien();
+
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [notificationMsg, setNotificationMsg] = useState('');
+  const [stats, setStats] = useState({
+    level: 12,
+    xp: 2450,
+    coins: 890,
+    streak: 7
+  });
+
+  // Example: Handle initial load when SDK is ready
+  useEffect(() => {
+    if (isReady) {
+      console.log('Alien SDK is ready!');
+      console.log('Current user:', user);
+      // You can trigger analytics events here
+      // alien.analytics.track('miniapp_opened');
+    }
+  }, [isReady, user]);
+
+  // Example: Send a notification to the current user
+  const handleSendNotification = useCallback(async () => {
+    if (!notificationMsg.trim()) return;
+    try {
+      await sendNotification({
+        title: 'New Achievement!',
+        body: notificationMsg,
+        icon: '🎉'
+      });
+      setNotificationMsg('');
+      alert('Notification sent successfully!');
+    } catch (err) {
+      console.error('Failed to send notification:', err);
+      alert('Failed to send notification. Check console for details.');
+    }
+  }, [notificationMsg, sendNotification]);
+
+  // Example: Share functionality using Alien SDK
+  const handleShare = useCallback(async () => {
+    try {
+      await share({
+        title: 'Check out my stats!',
+        text: `I'm level ${stats.level} with ${stats.xp} XP on this Alien Mini App!`,
+        url: window.location.href
+      });
+    } catch (err) {
+      console.error('Share failed:', err);
+    }
+  }, [share, stats]);
+
+  // Example: Close mini app and return to Alien App
+  const handleCloseApp = useCallback(() => {
+    if (confirm('Do you want to close this mini app?')) {
+      close();
+    }
+  }, [close]);
+
+  if (userLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-alien-400 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-white text-lg">Loading Alien SDK...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (userError) {
+    return (
+      <div className="flex items-center justify-center min-h-screen p-4">
+        <div className="glass rounded-2xl p-8 max-w-md text-center">
+          <div className="text-6xl mb-4">⚠️</div>
+          <h2 className="text-white text-2xl font-bold mb-2">Connection Error</h2>
+          <p className="text-gray-300 mb-4">Failed to connect to Alien App SDK</p>
+          <p className="text-red-400 text-sm">{userError.message}</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen p-4 md:p-8">
+      {/* Header */}
+      <header className="glass rounded-2xl p-6 mb-6 shadow-2xl">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-alien-400 to-emerald-600 flex items-center justify-center text-3xl animate-float shadow-lg shadow-alien-500/50">
+              👽
+            </div>
+            <div>
+              <h1 className="text-white text-2xl md:text-3xl font-extrabold">Alien Mini App</h1>
+              <p className="text-alien-300 text-sm">Welcome, {user?.username || user?.displayName || 'Explorer'}</p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={handleShare}
+              className="px-4 py-2 bg-alien-600 hover:bg-alien-500 text-white rounded-xl transition-all duration-200 shadow-lg hover:shadow-alien-500/50 font-medium"
+            >
+              Share
+            </button>
+            <button
+              onClick={handleCloseApp}
+              className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-xl transition-all duration-200 font-medium"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Tab Navigation */}
+      <div className="glass rounded-2xl p-2 mb-6 flex gap-2">
+        {['dashboard', 'user', 'notifications'].map((tab) => (
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            className={`flex-1 py-3 px-4 rounded-xl font-medium transition-all duration-200 ${
+              activeTab === tab
+                ? 'bg-alien-600 text-white shadow-lg shadow-alien-500/50'
+                : 'text-gray-300 hover:bg-white/5'
+            }`}
+          >
+            {tab.charAt(0).toUpperCase() + tab.slice(1)}
+          </button>
+        ))}
+      </div>
+
+      {/* Dashboard Tab */}
+      {activeTab === 'dashboard' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {[
+              { label: 'Level', value: stats.level, icon: '⚡', color: 'from-yellow-400 to-orange-500' },
+              { label: 'XP', value: stats.xp, icon: '💎', color: 'from-blue-400 to-indigo-500' },
+              { label: 'Coins', value: stats.coins, icon: '🪙', color: 'from-amber-400 to-yellow-500' },
+              { label: 'Streak', value: `${stats.streak}d`, icon: '🔥', color: 'from-red-400 to-pink-500' }
+            ].map((stat) => (
+              <div key={stat.label} className="glass rounded-2xl p-6 hover:scale-105 transition-transform duration-200">
+                <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${stat.color} flex items-center justify-center text-2xl mb-3 shadow-lg`}>
+                  {stat.icon}
+                </div>
+                <p className="text-gray-400 text-sm mb-1">{stat.label}</p>
+                <p className="text-white text-2xl font-bold">{stat.value}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="glass rounded-2xl p-6">
+            <h3 className="text-white text-xl font-bold mb-4">Quick Actions</h3>
+            <div className="grid md:grid-cols-2 gap-4">
+              <button
+                onClick={() => openLink('https://docs.alien.app')}
+                className="p-4 bg-gradient-to-r from-alien-600 to-emerald-600 hover:from-alien-500 hover:to-emerald-500 text-white rounded-xl transition-all duration-200 text-left group"
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-bold mb-1">📚 View Documentation</p>
+                    <p className="text-sm text-alien-100">Learn more about Alien SDK</p>
+                  </div>
+                  <span className="text-2xl group-hover:translate-x-1 transition-transform">→</span>
+                </div>
+              </button>
+              <button
+                onClick={handleShare}
+                className="p-4 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white rounded-xl transition-all duration-200 text-left group"
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-bold mb-1">🚀 Invite Friends</p>
+                    <p className="text-sm text-purple-100">Share your mini app</p>
+                  </div>
+                  <span className="text-2xl group-hover:translate-x-1 transition-transform">→</span>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* User Tab - Show how to get user data */}
+      {activeTab === 'user' && (
+        <div className="glass rounded-2xl p-6 md:p-8">
+          <h2 className="text-white text-2xl font-bold mb-6">User Data from Alien SDK</h2>
+          <div className="space-y-4">
+            <div className="bg-white/5 rounded-xl p-4">
+              <p className="text-gray-400 text-sm mb-1">User ID</p>
+              <p className="text-white font-mono">{user?.id || 'Not available'}</p>
+            </div>
+            <div className="bg-white/5 rounded-xl p-4">
+              <p className="text-gray-400 text-sm mb-1">Username</p>
+              <p className="text-white">{user?.username || 'Not available'}</p>
+            </div>
+            <div className="bg-white/5 rounded-xl p-4">
+              <p className="text-gray-400 text-sm mb-1">Display Name</p>
+              <p className="text-white">{user?.displayName || user?.name || 'Not available'}</p>
+            </div>
+            <div className="bg-white/5 rounded-xl p-4">
+              <p className="text-gray-400 text-sm mb-1">Avatar</p>
+              {user?.avatar || user?.photoUrl ? (
+                <img src={user.avatar || user.photoUrl} alt="User" className="w-16 h-16 rounded-full" />
+              ) : (
+                <p className="text-white">Not available</p>
+              )}
+            </div>
+            <div className="bg-white/5 rounded-xl p-4">
+              <p className="text-gray-400 text-sm mb-1">SDK Status</p>
+              <div className="flex items-center gap-2">
+                <div className={`w-3 h-3 rounded-full ${isReady ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`}></div>
+                <p className="text-white">{isReady ? 'Connected' : 'Disconnected'}</p>
+              </div>
+            </div>
+          </div>
+          <div className="mt-6 p-4 bg-alien-900/50 rounded-xl border border-alien-700">
+            <p className="text-alien-300 text-sm font-medium mb-2">💡 Developer Note:</p>
+            <p className="text-gray-300 text-sm">Use <code className="bg-black/30 px-2 py-1 rounded">useAlienUser()</code> hook to access authenticated user data. The SDK automatically handles auth and provides user object.</p>
+          </div>
+        </div>
+      )}
+
+      {/* Notifications Tab - Show how to handle notifications */}
+      {activeTab === 'notifications' && (
+        <div className="glass rounded-2xl p-6 md:p-8">
+          <h2 className="text-white text-2xl font-bold mb-6">Notifications</h2>
+          
+          <div className="mb-6">
+            <label className="text-gray-300 text-sm font-medium block mb-2">Send Test Notification</label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={notificationMsg}
+                onChange={(e) => setNotificationMsg(e.target.value)}
+                placeholder="Enter notification message..."
+                className="flex-1 px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-alien-500"
+              />
+              <button
+                onClick={handleSendNotification}
+                className="px-6 py-3 bg-alien-600 hover:bg-alien-500 text-white rounded-xl transition-all duration-200 font-medium shadow-lg hover:shadow-alien-500/50"
+              >
+                Send
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="text-gray-300 font-medium">Recent Notifications</h3>
+            {notifications && notifications.length > 0 ? (
+              notifications.map((notif, idx) => (
+                <div key={idx} className="bg-white/5 rounded-xl p-4 flex items-start justify-between">
+                  <div className="flex-1">
+                    <p className="text-white font-medium">{notif.title}</p>
+                    <p className="text-gray-400 text-sm">{notif.body}</p>
+                  </div>
+                  <button
+                    onClick={() => markAsRead(notif.id)}
+                    className="text-alien-400 hover:text-alien-300 text-sm"
+                  >
+                    Mark Read
+                  </button>
+                </div>
+              ))
+            ) : (
+              <div className="bg-white/5 rounded-xl p-8 text-center">
+                <div className="text-4xl mb-2">🔔</div>
+                <p className="text-gray-400">No notifications yet</p>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-6 p-4 bg-alien-900/50 rounded-xl border border-alien-700">
+            <p className="text-alien-300 text-sm font-medium mb-2">💡 Developer Note:</p>
+            <p className="text-gray-300 text-sm">Use <code className="bg-black/30 px-2 py-1 rounded">useAlienNotifications()</code> to send and manage notifications. Users will receive them in Alien App even when your mini app is closed.</p>
+          </div>
+        </div>
+      )}
+
+      {/* Footer */}
+      <footer className="glass rounded-2xl p-6 mt-6 text-center">
+        <p className="text-gray-400 text-sm">
+          Powered by Alien App SDK • 
+          <button onClick={() => openLink('https://alien.app')} className="text-alien-400 hover:text-alien-300 ml-1">
+            Learn More
+          </button>
+        </p>
+      </footer>
+    </div>
+  );
+};
+
+// ============================================
+// STEP 3: FINISH SETUP & CUSTOMIZATION
+// Wrap your app with AlienProvider to initialize the SDK
+// ============================================
+const App = () => {
+  return (
+    <AlienProvider config={APP_CONFIG}>
+      <MiniAppDashboard />
+    </AlienProvider>
+  );
+};
+
+// Mount React app
+const root = createRoot(document.getElementById('root'));
+root.render(<App />);
+
+// ============================================
+// CUSTOMIZATION GUIDE
+// ============================================
+/*
+1. REGISTER YOUR MINI APP:
+   - Go to https://dev.alien.app
+   - Create a new mini app to get your appId
+   - Replace 'your-alien-app-id-here' in APP_CONFIG
+
+2. INSTALL SDK IN YOUR PROJECT:
+   Run: npm i @alien-id/miniapps-react
+   
+3. AVAILABLE SDK HOOKS:
+   - useAlienUser() - Get current user data
+   - useAlienNotifications() - Send/manage notifications  
+   - useAlien() - Core methods: close(), share(), openLink(), payments
+   - useAlienTheme() - Get current Alien App theme
+   - useAlienViewport() - Get viewport info and safe areas
+
+4. CUSTOMIZE THIS TEMPLATE:
+   - Add your own pages/components
+   - Integrate with your backend API
+   - Add alien.payments() for in-app purchases
+   - Use alien.analytics.track() for events
+   
+5. DEPLOY:
+   - Build your React app: npm run build
+   - Host on Vercel/Netlify/Cloudflare Pages
+   - Add production URL in Alien Dashboard
+   - Submit for review in Alien App
+*/
+</script>
+<script>(function(){document.addEventListener("click",function(e){var a=e.target.closest("[data-product-id]");if(!a)return;e.preventDefault();var pid=a.getAttribute("data-product-id");if(pid)parent.postMessage({type:"ecto-artifact-link-click",productId:pid},"*")})})();</script>
+</body>
+</html>
